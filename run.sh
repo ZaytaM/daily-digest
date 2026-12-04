@@ -65,8 +65,9 @@ $(cat closed.local.md)"
 fi
 
 # Incremental mode (cheaper): start from the last good digest and read only
-# journal email that arrived since it. Monday, FULL=1, or no usable previous
-# digest means a full 8-month scan, so mistakes cannot last more than a week.
+# journal email that arrived since it. The first run of each calendar month,
+# FULL=1, or no usable previous digest means a full 8-month scan, so mistakes
+# cannot last more than a month.
 # PREV_DIGEST=path overrides which digest is used as the starting point.
 PREV="${PREV_DIGEST:-}"
 if [ -z "$PREV" ]; then
@@ -77,7 +78,12 @@ if [ -z "$PREV" ]; then
   done
 fi
 MODE=full
-if [ "${FULL:-0}" != 1 ] && [ "$(date +%u)" != 1 ] && [ -n "$PREV" ] && [ -s "$PREV" ]; then
+MONTH="$(date +%Y-%m)"
+FIRST_OF_MONTH=1
+for f in digests/"$MONTH"-??.md; do
+  [ -e "$f" ] && [ "$f" != "$OUT" ] && FIRST_OF_MONTH=0 && break
+done
+if [ "${FULL:-0}" != 1 ] && [ "$FIRST_OF_MONTH" = 0 ] && [ -n "$PREV" ] && [ -s "$PREV" ]; then
   MODE=incremental
   SINCE="$(basename "$PREV" .md)"
   PROMPT="$PROMPT
