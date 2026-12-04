@@ -44,8 +44,23 @@ BLOCKED=(
 )
 
 DRAFT_NOTE="Today is $DATE (US Central). After building the digest, if Gmail works, save the digest text as one Gmail draft with subject \"To-do digest $DATE\" and no recipients. Never send email. Your final reply must be the digest itself, in Markdown."
+# NO_DRAFT=1 (for test reruns) skips the Gmail draft.
+if [ "${NO_DRAFT:-0}" = 1 ]; then
+  DRAFT_NOTE="Today is $DATE (US Central). Do not create any Gmail draft and never send email. Your final reply must be the digest itself, in Markdown."
+  KEEP=(); for t in "${ALLOWED[@]}"; do [ "$t" = mcp__claude_ai_Gmail__create_draft ] || KEEP+=("$t"); done
+  ALLOWED=("${KEEP[@]}")
+  BLOCKED+=(mcp__claude_ai_Gmail__create_draft)
+fi
 
 PROMPT="$(cat prompt.md)"
+# closed.local.md (git-ignored, lives only on dell3) lists manuscripts closed
+# outside email, e.g. declined through a journal website.
+if [ -s closed.local.md ]; then
+  PROMPT="$PROMPT
+
+Closed outside email (declined or submitted through a journal website; never list these as open):
+$(cat closed.local.md)"
+fi
 (
   cd "$RUNDIR" &&
   claude -p "$PROMPT" \

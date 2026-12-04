@@ -5,3 +5,6 @@ logs/
 .env
 .credentials*
 *secret*
+
+# Local-only list of manuscripts closed outside email (stays on dell3)
+closed.local.md
