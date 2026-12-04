@@ -1,0 +1,7 @@
+logs/
+.DS_Store
+# anything holding tokens
+*.token
+.env
+.credentials*
+*secret*
