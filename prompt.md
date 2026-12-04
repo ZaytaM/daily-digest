@@ -6,4 +6,4 @@ Build my to-do digest for today.
 
 3. Google Calendar: list today's events with times in US Central time.
 
-Output one list ordered by deadline, overdue items first, then today's calendar. Mark any item where you are not sure it is still open, and say why. Always mark a report as not sure when no email about it has arrived in the last 30 days, and give the date of the last email. If a connector call fails, write "AUTH FAILED: <connector>" as the first line. Do not send any email.
+Output only what is open: the open reports, the Zoom items, and today's calendar. Do not list closed, excluded or declined manuscripts, and do not explain how you searched. Output one list ordered by deadline, overdue items first, then today's calendar. Mark any item where you are not sure it is still open, and say why. Always mark a report as not sure when no email about it has arrived in the last 30 days, and give the date of the last email. If a connector call fails, write "AUTH FAILED: <connector>" as the first line. Do not send any email.
