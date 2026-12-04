@@ -63,6 +63,38 @@ if [ -s closed.local.md ]; then
 Closed outside email (declined or submitted through a journal website; never list these as open):
 $(cat closed.local.md)"
 fi
+
+# Incremental mode (cheaper): start from the last good digest and read only
+# journal email that arrived since it. Monday, FULL=1, or no usable previous
+# digest means a full 8-month scan, so mistakes cannot last more than a week.
+# PREV_DIGEST=path overrides which digest is used as the starting point.
+PREV="${PREV_DIGEST:-}"
+if [ -z "$PREV" ]; then
+  for f in $(ls digests/20??-??-??.md 2>/dev/null | sort -r); do
+    [ "$f" = "$OUT" ] && continue
+    head -1 "$f" | grep -q -e "AUTH FAILED" -e "MISSING" && continue
+    PREV="$f"; break
+  done
+fi
+MODE=full
+if [ "${FULL:-0}" != 1 ] && [ "$(date +%u)" != 1 ] && [ -n "$PREV" ] && [ -s "$PREV" ]; then
+  MODE=incremental
+  SINCE="$(basename "$PREV" .md)"
+  PROMPT="$PROMPT
+
+INCREMENTAL MODE (this replaces the 8-month search in step 2):
+The report sections of the previous digest below (from $SINCE) were correct on that day. Do not search the last 8 months. Instead search the journal systems only for email from $SINCE onward (Gmail \`after:$(echo "$SINCE" | tr - /)\` is inclusive), plus my sent mail from $SINCE onward.
+- Add any new open report you find, with its due date and links.
+- Update a listed report if a new email changes its due date, links or status, and remove it if a new email, the closed list or my instructions close it.
+- Keep every other listed report exactly as it is (same title, due date, links and flag), except recompute days overdue for today and re-check the 30-day no-email flag against the dates shown.
+- Ignore the previous digest's This week and Zoom sections; build those fresh.
+
+----- PREVIOUS DIGEST ($SINCE) -----
+$(cat "$PREV")
+----- END PREVIOUS DIGEST -----"
+fi
+echo "$(date '+%F %T %Z') mode=$MODE prev=${PREV:-none}" >> logs/run.log
+
 (
   cd "$RUNDIR" &&
   claude -p "$PROMPT" \
