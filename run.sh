@@ -7,15 +7,22 @@
 export PATH="$HOME/.local/bin:/usr/local/bin:/usr/bin:/bin"
 export TZ="America/Chicago"
 
-cd "$(dirname "$0")" || exit 1
+REPO="$(cd "$(dirname "$0")" && pwd)"
+cd "$REPO" || exit 1
 mkdir -p digests logs
 
 DATE="$(date +%F)"
 OUT="digests/$DATE.md"
-RAW="logs/$DATE.json"
+RAW="logs/$DATE.jsonl"
 
-# Read-only connector tools, plus Gmail create_draft. Everything else is denied
-# (--permission-prompts none), and --tools removes Bash, file and web tools.
+# Run the model from an empty folder outside the repo, so it sees no code,
+# git history or CLAUDE.md and does not act as a coding assistant.
+RUNDIR="$HOME/.cache/daily-digest-run"
+mkdir -p "$RUNDIR" && chmod 700 "$RUNDIR"
+
+# Read-only connector tools, plus Gmail create_draft. Anything else that would
+# need approval is denied (--permission-prompts none); built-in code, file and
+# web tools are blocked outright.
 ALLOWED=(
   ToolSearch
   mcp__claude_ai_Zoom_for_Claude__recordings_list
@@ -29,51 +36,34 @@ ALLOWED=(
   mcp__claude_ai_Google_Calendar__list_calendars
   mcp__claude_ai_Google_Calendar__list_events
 )
+BLOCKED=(
+  Bash Read Write Edit Glob Grep WebFetch WebSearch NotebookEdit Agent
+  mcp__claude_ai_Gmail__send_message
+  mcp__claude_ai_Gmail__reply
+  mcp__claude_ai_Gmail__forward
+)
 
 DRAFT_NOTE="Today is $DATE (US Central). After building the digest, if Gmail works, save the digest text as one Gmail draft with subject \"To-do digest $DATE\" and no recipients. Never send email. Your final reply must be the digest itself, in Markdown."
 
-claude -p "$(cat prompt.md)" \
-  --model haiku \
-  --tools ToolSearch \
-  --allowedTools "${ALLOWED[@]}" \
-  --disallowedTools mcp__claude_ai_Gmail__send_message mcp__claude_ai_Gmail__reply mcp__claude_ai_Gmail__forward \
-  --permission-prompts none \
-  --append-system-prompt "$DRAFT_NOTE" \
-  --max-budget-usd 0.50 \
-  --no-session-persistence \
-  --output-format json \
-  > "$RAW" 2> "logs/$DATE.err"
+PROMPT="$(cat prompt.md)"
+(
+  cd "$RUNDIR" &&
+  claude -p "$PROMPT" \
+    --model haiku \
+    --allowedTools "${ALLOWED[@]}" \
+    --disallowedTools "${BLOCKED[@]}" \
+    --permission-prompts none \
+    --append-system-prompt "$DRAFT_NOTE" \
+    --max-budget-usd 0.50 \
+    --no-session-persistence \
+    --output-format stream-json --verbose
+) > "$RAW" 2> "logs/$DATE.err"
 RC=$?
 
-# Turn the JSON result into the digest. If the call failed, the login was
-# refused, or a connector tool was denied, put AUTH FAILED at the top.
-python3 -I - "$RAW" "$OUT" "$RC" "logs/$DATE.err" <<'PY'
-import json, sys
-raw, out, rc, err = sys.argv[1], sys.argv[2], int(sys.argv[3]), sys.argv[4]
-try:
-    d = json.load(open(raw))
-except Exception:
-    d = None
-lines = []
-if d is None:
-    msg = (open(raw).read() + open(err).read()).strip()
-    lines.append(f"AUTH FAILED: claude (exit {rc})\n\n```\n{msg[:2000]}\n```\n")
-    body = ""
-else:
-    body = (d.get("result") or "").strip()
-    denials = d.get("permission_denials") or []
-    if rc != 0 or d.get("is_error"):
-        lines.append(f"AUTH FAILED: claude run error (exit {rc}, subtype {d.get('subtype')})\n")
-    if denials:
-        names = sorted({x.get("tool_name", "?") for x in denials})
-        lines.append("AUTH FAILED: tool call refused: " + ", ".join(names) + "\n")
-    u = d.get("usage") or {}
-    stats = (f"tokens in={u.get('input_tokens')} cache_read={u.get('cache_read_input_tokens')} "
-             f"cache_write={u.get('cache_creation_input_tokens')} out={u.get('output_tokens')} "
-             f"cost_usd={d.get('total_cost_usd')}")
-    open("logs/usage.log", "a").write(f"{out} {stats}\n")
-open(out, "w").write("".join(lines) + ("\n" if lines else "") + body + "\n")
-PY
+# Build the digest from the result. Put AUTH FAILED at the top when the call
+# failed, the login was refused, a connector call was refused, or a connector
+# was never called at all (a silent failure).
+python3 -I "$REPO/digest_from_log.py" "$RAW" "$OUT" "$RC" "logs/$DATE.err"
 
 echo "$(date '+%F %T %Z') exit=$RC digest=$OUT" >> logs/run.log
 
