@@ -68,7 +68,13 @@ python3 -I "$REPO/digest_from_log.py" "$RAW" "$OUT" "$RC" "logs/$DATE.err"
 echo "$(date '+%F %T %Z') exit=$RC digest=$OUT" >> logs/run.log
 
 git add "$OUT"
-git commit -q -m "Digest $DATE" && git push -q
-echo "$(date '+%F %T %Z') push_exit=$?" >> logs/run.log
+git commit -q -m "Digest $DATE"
+# NO_PUSH=1 keeps the digest on dell3 (commit only, nothing sent to GitHub).
+if [ "${NO_PUSH:-0}" = 1 ]; then
+  echo "$(date '+%F %T %Z') push skipped (NO_PUSH=1)" >> logs/run.log
+else
+  git push -q
+  echo "$(date '+%F %T %Z') push_exit=$?" >> logs/run.log
+fi
 
 exit $RC
