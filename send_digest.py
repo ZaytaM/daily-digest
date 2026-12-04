@@ -36,6 +36,9 @@ html = subprocess.run(
 
 msg = EmailMessage()
 msg["To"] = TO
+# Replies go to Matias's own mailbox, where the next run reads them as
+# instructions (prompt.md step 0 searches in:sent subject:"To-do digest").
+msg["Reply-To"] = TO
 msg["Subject"] = subject
 msg.set_content(text)
 msg.add_alternative(
