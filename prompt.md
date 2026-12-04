@@ -13,9 +13,9 @@ Build my to-do digest for today. Keep it short: I should be able to read it in u
 Output format (Markdown):
 - Start directly with the first heading. No preamble, status line, or summary of what you checked.
 - These sections, in this order, leaving out any that is empty: `## Overdue`, `## Due later`, `## No due date`, `## This week`, `## Zoom`.
-- One line per report: `**Journal ID** short title (6 words max) · due Mon D (N days overdue) · [Submit](url) · [Paper](url)`. If you are not sure a report is still open, add ` · ⚠️ ` and a reason of at most 8 words, for example "no email since Aug 10". Always add this flag when no email about it arrived in the last 30 days.
-- `## This week`: one line per event, `Day Mon D, h:mm am – title`. Mark today's events with **today**.
-- `## Zoom`: one line per item, `person: commitment (deadline)`, then the quote in italics. If there were no recordings, write one line saying so.
+- One bullet per report: `- **Journal ID** short title (6 words max) · due Mon D (N days overdue) · [Submit](url) · [Paper](url)`. When a link is missing write `Submit: no link` or `Paper: no link` as plain text, never as a Markdown link. If you are not sure a report is still open, add ` · ⚠️ ` and a reason of at most 8 words, for example "no email since Aug 10". Always add this flag when no email about it arrived in the last 30 days.
+- `## This week`: one bullet per event, `- Day Mon D, h:mm am – title`. Mark today's events with **today**.
+- `## Zoom`: one bullet per item, `person: commitment (deadline)`, then the quote in italics. If there were no recordings, write one line saying so.
 - If a note from step 0 applies to an item, add it at the end of that line in italics.
 - Do not list closed reports, and do not explain how you searched.
 
