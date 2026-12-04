@@ -111,18 +111,33 @@ $(cat "$OUT")"
       --no-session-persistence \
       --output-format stream-json --verbose
   ) > "$SEND_LOG" 2>> "logs/$DATE.err"
-  # Record where the email actually went.
+  # Record whether the email was actually sent, and where. A send that was
+  # attempted but refused (e.g. the org requires approval) counts as NOT SENT.
   SENT_TO="$(python3 -I -c '
 import json, sys
+calls, results = {}, {}
 for line in open(sys.argv[1]):
     try: e = json.loads(line)
     except ValueError: continue
-    for b in (e.get("message", {}).get("content") or []) if e.get("type") == "assistant" else []:
+    for b in e.get("message", {}).get("content") or []:
+        if not isinstance(b, dict): continue
         if b.get("type") == "tool_use" and b.get("name", "").endswith("send_message"):
-            i = b.get("input", {})
-            print("to=%s cc=%s bcc=%s" % (i.get("to"), i.get("cc"), i.get("bcc")))
+            calls[b["id"]] = b.get("input", {})
+        if b.get("type") == "tool_result":
+            results[b.get("tool_use_id")] = b
+out = []
+for cid, i in calls.items():
+    r = results.get(cid) or {}
+    text = json.dumps(r.get("content"))
+    ok = r and not r.get("is_error") and "denied" not in text.lower()
+    out.append("%s to=%s cc=%s bcc=%s" % ("SENT" if ok else "NOT SENT (refused)", i.get("to"), i.get("cc"), i.get("bcc")))
+print("; ".join(out) or "NOT SENT (no send call)")
 ' "$SEND_LOG")"
-  echo "$(date '+%F %T %Z') email requested to=$SEND_TO sent: ${SENT_TO:-NONE}" >> logs/run.log
+  echo "$(date '+%F %T %Z') email to=$SEND_TO: $SENT_TO" >> logs/run.log
+  case "$SENT_TO" in
+    SENT*) ;;
+    *) printf '\nEMAIL NOT SENT: %s\n' "$SENT_TO" >> "$OUT" ;;
+  esac
 fi
 
 git add "$OUT"
