@@ -6,6 +6,8 @@
 # Cron runs with a minimal environment.
 export PATH="$HOME/.local/bin:/usr/local/bin:/usr/bin:/bin"
 export TZ="America/Chicago"
+# dell3 is shared: digests and logs quote email, so keep every file private.
+umask 077
 
 REPO="$(cd "$(dirname "$0")" && pwd)"
 cd "$REPO" || exit 1
